@@ -25,12 +25,16 @@ On first start a window asks for your **local folder**, then for your **OneDrive
 - **Click the tray icon** for the status and your last sync actions (and Sync now / Pause / Open folders / Quit).
 - **Keep it alive:** open OneDrive in Firefox now and then. If the session ever goes stale the icon says *"No session"* — reopen OneDrive and it resumes.
 
-## Update / remove
+## Update / reset / remove
 
 ```sh
-git pull && ./install.sh     # update
+./update.sh                  # update to the latest version — keeps your setup
+./install.sh                 # start over clean — re-asks for the folders
 ./uninstall.sh               # remove  (add --purge to also delete your settings)
 ```
+
+`./install.sh` doubles as the **"something's off, reset me"** button: it wipes OneBuntuSync's own
+settings and runs the setup dialogs again. It never touches your local folder or your OneDrive.
 
 ## Want the details?
 

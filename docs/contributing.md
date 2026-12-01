@@ -27,6 +27,9 @@ local absolute paths, OneDrive URLs, cookies, tokens or keys.
 | `obs_config.py`  | XDG config / state paths |
 | `obs_firstrun.py`| the GTK first-run setup dialogs |
 | `obs_tray.py`    | the tray icon and the always-on sync loop |
-| `install.sh` / `uninstall.sh` | set up / remove the per-user systemd service |
+| `install.sh` | clean install / reset — deps, service, wipe setup, run first-run |
+| `update.sh`  | update in place — pull latest, restart, keep the setup |
+| `uninstall.sh` | remove the service (`--purge` also deletes config + journal) |
+| `_common.sh` | shared shell helpers for install / update |
 
 See [how-it-works.md](how-it-works.md) for what each part actually does.

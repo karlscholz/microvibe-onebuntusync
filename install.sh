@@ -1,36 +1,33 @@
 #!/usr/bin/env bash
-# Install (or update) OneBuntuSync as a per-user service with a tray icon.
-# Run again after `git pull` to update — it re-points the service at this clone and restarts it.
+# Clean install of OneBuntuSync — sets everything up from scratch.
+# It installs the deps, registers the tray service, and RESETS any previous setup so the
+# first-run dialogs (empty-folders warning + folder chooser) run again. Run it any time
+# something's off and you just want to start clean.
+#
+# To update an existing setup WITHOUT losing your folder choice, use ./update.sh instead.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-echo "OneBuntuSync: installing from $REPO"
+# shellcheck source=_common.sh
+source "$REPO/_common.sh"
 
-# --- dependencies (Ubuntu / Debian) ---
-if command -v apt-get >/dev/null 2>&1; then
-  echo "Installing system packages (needs sudo)…"
-  sudo apt-get update -qq
-  sudo apt-get install -y \
-    python3 python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 libnotify-bin
-else
-  echo "!! apt-get not found — install these yourself: python3-gi, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1, libnotify-bin"
-fi
+echo "OneBuntuSync: clean install from $REPO"
 
-# --- user service ---
-SVC_DIR="$HOME/.config/systemd/user"
-mkdir -p "$SVC_DIR"
-sed -e "s|@WD@|$REPO|g" -e "s|@EXEC@|$REPO/obs_tray.py|g" \
-    "$REPO/onebuntusync.service" > "$SVC_DIR/onebuntusync.service"
+obs_install_deps
 
-# make sure the user manager can see the graphical session env (for the tray + dialogs)
-systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS 2>/dev/null || true
-systemctl --user daemon-reload
-systemctl --user enable onebuntusync.service
+# Stop any running instance, then wipe the previous setup so the next start is a fresh first-run.
+# This removes only OneBuntuSync's own settings (config = folder pointers) and its sync journal.
+# It does NOT touch your local folder or anything in OneDrive.
+systemctl --user stop onebuntusync.service 2>/dev/null || true
+rm -rf "$HOME/.config/onebuntusync" "$HOME/.local/state/onebuntusync"
+echo "Reset previous setup (config + sync journal). Your local folder and OneDrive are untouched."
+
+obs_register_service "$REPO"
 systemctl --user restart onebuntusync.service
 
 echo
-echo "Done. The tray icon should appear top-right."
-echo "  • First start asks for your LOCAL folder and your OneDrive LINK (both must be empty)."
+echo "Done. A setup window should appear and the tray icon shows up top-right."
+echo "  • It asks for your LOCAL folder and your OneDrive LINK — both must be EMPTY."
 echo "  • Make sure you're signed in to that OneDrive in Firefox first."
-echo "  • Logs:   journalctl --user -u onebuntusync -f"
-echo "  • Update: git pull && ./install.sh"
+echo "  • Logs:            journalctl --user -u onebuntusync -f"
+echo "  • Update later:    ./update.sh   (keeps your setup)"

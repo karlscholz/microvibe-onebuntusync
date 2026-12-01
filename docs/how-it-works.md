@@ -59,9 +59,11 @@ python3 obs_sync.py watch --apply   # loop forever in this terminal
 - **Firefox**, signed in to the OneDrive you want to sync.
 - Python 3 (system). No pip packages — standard library only.
 
-`install.sh` apt-installs the GTK / AppIndicator / notify packages and registers a per-user systemd
-service that runs the tray. Re-running it (after a `git pull`) re-points the service at the updated
-clone and restarts it — that's the whole update path.
+`install.sh` apt-installs the GTK / AppIndicator / notify packages, registers a per-user systemd
+service that runs the tray, and **resets** any previous setup (its config + journal) so it starts
+fresh with the setup dialogs — it never touches your local folder or your OneDrive. `update.sh`
+pulls the latest code and restarts **without** resetting, keeping your folder choice. Both share
+`_common.sh`.
 
 ## Good to know / limits
 
