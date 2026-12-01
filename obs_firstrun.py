@@ -11,7 +11,7 @@ import obs_client
 import obs_cookies
 import obs_config
 
-APP = "OnebuntuSync"
+APP = "OneBuntuSync"
 
 
 def _msg(kind, title, text, buttons=Gtk.ButtonsType.OK):

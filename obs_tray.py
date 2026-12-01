@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OnebuntuSync tray app — the top-right icon and the always-on two-way sync loop.
+"""OneBuntuSync tray app — the top-right icon and the always-on two-way sync loop.
 
 Click the icon for: a status line, the last sync actions (timestamp + direction, newest first,
 scrolls when long), Sync now, Pause/Resume, Open local folder, Open online folder, Quit.
@@ -12,6 +12,7 @@ import datetime as dt
 import subprocess
 import threading
 import time
+from html import escape
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -38,11 +39,12 @@ ICONS = {"idle": "emblem-ok-symbolic", "sync": "emblem-synchronizing-symbolic",
          "paused": "media-playback-pause-symbolic", "error": "dialog-warning-symbolic",
          "offline": "network-offline-symbolic"}
 RECENT_SHOW = 12  # rows shown in the dropdown (older ones scroll off / are kept in memory)
+APP_NAME = "OneBuntuSync"  # shown bold at the top of the dropdown so it's obvious what it is
 
 
 def notify(title, body):
     try:
-        subprocess.Popen(["notify-send", "-a", "OnebuntuSync", title, body],
+        subprocess.Popen(["notify-send", "-a", APP_NAME, title, body],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except FileNotFoundError:
         pass
@@ -60,7 +62,7 @@ class Tray:
         self.ind = _IND.Indicator.new("onebuntusync", ICONS["idle"],
                                       _IND.IndicatorCategory.APPLICATION_STATUS)
         self.ind.set_status(_IND.IndicatorStatus.ACTIVE)
-        self.ind.set_title("OnebuntuSync")
+        self.ind.set_title(APP_NAME)
         self._build_menu()
         threading.Thread(target=self.loop, daemon=True).start()
 
@@ -76,7 +78,22 @@ class Tray:
             m.append(it)
             return it
 
-        item(self.status, enabled=False)
+        def markup_item(markup, enabled=False):
+            it = Gtk.MenuItem()
+            lbl = Gtk.Label()
+            lbl.set_markup(markup)
+            lbl.set_xalign(0)
+            it.add(lbl)
+            it.set_sensitive(enabled)
+            m.append(it)
+            return it
+
+        # Top row: tool name bold and at full brightness (sensitive, so GTK doesn't grey it),
+        # the status next to it dimmed via alpha so it keeps the muted look of the other rows.
+        markup_item(
+            f"<b>{escape(APP_NAME)}</b>  -  <span alpha='55%'>{escape(self.status)}</span>",
+            enabled=True,
+        )
         m.append(Gtk.SeparatorMenuItem())
         if self.recent:
             item("Recent activity", enabled=False)
@@ -160,7 +177,7 @@ class Tray:
             else:
                 st = f"Error · {now[:5]}"; ic = "error"
                 if s.get("error"):
-                    notify("OnebuntuSync error", s["error"])
+                    notify(f"{APP_NAME} error", s["error"])
             self.refresh(status=st, icon=ic)
             for _ in range(iv):
                 if self.stop.is_set() or self.wake.is_set():

@@ -1,5 +1,5 @@
 [Unit]
-Description=OnebuntuSync — browser-cookie OneDrive two-way sync with tray icon
+Description=OneBuntuSync — browser-cookie OneDrive two-way sync with tray icon
 After=graphical-session.target
 PartOf=graphical-session.target
 

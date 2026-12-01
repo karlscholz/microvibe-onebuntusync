@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Install (or update) OnebuntuSync as a per-user service with a tray icon.
+# Install (or update) OneBuntuSync as a per-user service with a tray icon.
 # Run again after `git pull` to update — it re-points the service at this clone and restarts it.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-echo "OnebuntuSync: installing from $REPO"
+echo "OneBuntuSync: installing from $REPO"
 
 # --- dependencies (Ubuntu / Debian) ---
 if command -v apt-get >/dev/null 2>&1; then

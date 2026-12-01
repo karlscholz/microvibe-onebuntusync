@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remove the OnebuntuSync service. Add --purge to also delete config + sync journal.
+# Remove the OneBuntuSync service. Add --purge to also delete config + sync journal.
 set -euo pipefail
 
 systemctl --user disable --now onebuntusync.service 2>/dev/null || true
