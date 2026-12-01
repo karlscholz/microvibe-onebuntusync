@@ -1,0 +1,14 @@
+# Never commit anything personal or generated.
+__pycache__/
+*.pyc
+# Runtime data (also lives in ~/.config & ~/.local/state by design, but guard against local copies):
+config.json
+*.db
+*.log
+*.output
+# Virtualenvs / editor cruft
+venv/
+.venv/
+*.swp
+.idea/
+.vscode/

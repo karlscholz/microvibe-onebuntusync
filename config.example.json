@@ -1,0 +1,11 @@
+{
+  "_comment": "Example only. The real config is created by the first-run dialogs and lives in ~/.config/onebuntusync/config.json — never in this repo.",
+  "host": "yourtenant-my.sharepoint.com",
+  "web": "/personal/you_yourtenant_com",
+  "remote_folder": "/personal/you_yourtenant_com/Documents/YourFolder",
+  "remote_url": "https://yourtenant-my.sharepoint.com/personal/you_yourtenant_com/_layouts/15/onedrive.aspx?id=...",
+  "local_root": "/home/you/OneDrive",
+  "interval_sec": 15,
+  "delete_guard_pct": 20,
+  "delete_guard_min": 50
+}
