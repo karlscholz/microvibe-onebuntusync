@@ -28,6 +28,7 @@ def _ask_folder():
                               action=Gtk.FileChooserAction.SELECT_FOLDER)
     d.add_buttons(Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL, "Use this folder", Gtk.ResponseType.OK)
     d.set_title(APP)
+    d.set_current_folder(os.path.expanduser("~"))  # start in the home dir, not the repo/cwd
     path = d.get_filename() if d.run() == Gtk.ResponseType.OK else None
     d.destroy()
     return path

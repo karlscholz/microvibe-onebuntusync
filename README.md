@@ -1,4 +1,4 @@
-Working with Ubuntu in a microsoft-suite-based company, yet they don't let you use proper clients with OAuth, so you can only use the browser? - Worry no more, this vibecoded solution 2way syncs your stuff by stealing the acces info from your browser where you obv have to be logged in. And when you touch the same file on both sides, we just took nextcloud's proven conflict handling so nothing gets lost.
+Working with Ubuntu in a microsoft-suite-based company, yet they don't let you use proper clients with OAuth, so you can only use the browser? - Worry no more, this vibecoded solution 2way syncs your stuff by stealing the access info from your browser where you obv have to be logged in. And when you touch the same file on both sides, we just took nextcloud's proven conflict handling so nothing gets lost.
 
 ---
 
