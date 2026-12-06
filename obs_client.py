@@ -99,8 +99,9 @@ class SP:
                 detail += (
                     f"\n=> The browser session is not persistent ('Keep me signed in' was not set),"
                     f" so SharePoint rejects cookie auth from outside the browser."
-                    f"\n=> Fix: in Firefox open https://{self.host}, sign out, sign back in and"
-                    f" answer 'Stay signed in?' / 'Angemeldet bleiben?' with YES, then retry."
+                    f"\n=> Fix: open https://{self.host} in Firefox once (a fresh page load usually"
+                    f" restores the persistent session). If that alone doesn't help: sign out, sign"
+                    f" back in and answer 'Stay signed in?' / 'Angemeldet bleiben?' with YES."
                 )
             raise RuntimeError(f"HTTP {e.code} {method} {url}\n{detail}") from None
 
