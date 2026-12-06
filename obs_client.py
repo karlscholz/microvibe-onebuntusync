@@ -91,6 +91,17 @@ class SP:
                 return (r.status, body) if raw else (r.status, json.loads(body) if body else {})
         except urllib.error.HTTPError as e:
             detail = e.read()[:500].decode("utf-8", "replace")
+            # SharePoint often sends an empty 401 body; the real reason sits in this header.
+            dav = e.headers.get("X-MSDAVEXT_Error", "")
+            if dav:
+                detail = (detail + "\n" if detail else "") + unquote(dav.replace("+", " "))
+            if dav.startswith("917656"):
+                detail += (
+                    f"\n=> The browser session is not persistent ('Keep me signed in' was not set),"
+                    f" so SharePoint rejects cookie auth from outside the browser."
+                    f"\n=> Fix: in Firefox open https://{self.host}, sign out, sign back in and"
+                    f" answer 'Stay signed in?' / 'Angemeldet bleiben?' with YES, then retry."
+                )
             raise RuntimeError(f"HTTP {e.code} {method} {url}\n{detail}") from None
 
     def digest(self, refresh=False):
