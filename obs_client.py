@@ -18,6 +18,12 @@ from urllib.parse import unquote, urlparse
 import obs_cookies
 
 UA = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+
+class KmsiRejected(RuntimeError):
+    """401 + X-MSDAVEXT_Error 917656: the browser session is not persistent ('Keep me signed
+    in' was not set), so SharePoint refuses cookie auth from outside the browser. Re-visiting
+    the site in the browser usually re-mints a persistent cookie."""
 CHUNK = 10 * 1024 * 1024          # 10 MB chunk for large uploads
 SIMPLE_MAX = 10 * 1024 * 1024     # files <= this go in one POST
 
@@ -103,7 +109,8 @@ class SP:
                     f" restores the persistent session). If that alone doesn't help: sign out, sign"
                     f" back in and answer 'Stay signed in?' / 'Angemeldet bleiben?' with YES."
                 )
-            raise RuntimeError(f"HTTP {e.code} {method} {url}\n{detail}") from None
+            cls = KmsiRejected if dav.startswith("917656") else RuntimeError
+            raise cls(f"HTTP {e.code} {method} {url}\n{detail}") from None
 
     def digest(self, refresh=False):
         if self._digest is None or refresh:

@@ -9,10 +9,12 @@ Needs: python3-gi, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1, libnotify-bi
 """
 import collections
 import datetime as dt
+import shutil
 import subprocess
 import threading
 import time
 from html import escape
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -30,6 +32,7 @@ for _v in ("AyatanaAppIndicator3", "AppIndicator3"):
 if _IND is None:
     raise SystemExit("Missing tray binding. Run: sudo apt install gir1.2-ayatanaappindicator3-0.1")
 
+import obs_client
 import obs_config
 import obs_cookies
 import obs_sync
@@ -58,6 +61,7 @@ class Tray:
         self.stop = threading.Event()
         self.status = "starting…"
         self.recent = collections.deque(maxlen=200)  # (hh:mm:ss, glyph, rel)
+        self._kmsi_last = 0.0  # last time we auto-opened the browser to refresh the session
 
         self.ind = _IND.Indicator.new("onebuntusync", ICONS["idle"],
                                       _IND.IndicatorCategory.APPLICATION_STATUS)
@@ -137,8 +141,32 @@ class Tray:
         subprocess.Popen(["xdg-open", self.cfg["local_root"]])
 
     def on_cloud(self, _):
+        subprocess.Popen(["xdg-open", self.cloud_url()])
+
+    def cloud_url(self):
+        """The online folder link, trimmed to what's needed (keeps id/listurl, drops view state)."""
         url = self.cfg.get("remote_url") or f"https://{self.cfg['host']}"
-        subprocess.Popen(["xdg-open", url])
+        try:
+            u = urlsplit(url)
+            q = [(k, v) for k, v in parse_qsl(u.query) if k in ("id", "listurl")]
+            return urlunsplit((u.scheme, u.netloc, u.path, urlencode(q, quote_via=quote), ""))
+        except ValueError:
+            return url
+
+    def kmsi_reopen(self):
+        """SharePoint rejected the cookie as non-persistent (917656): visiting the site in the
+        browser usually re-mints it via SSO, so open the online folder — explicitly in Firefox,
+        whose cookie jar the sync reads (the default browser may be a different one). A running
+        Firefox gets a new tab, otherwise a new session starts. At most once per 15 min."""
+        if time.time() - self._kmsi_last < 900:
+            return
+        self._kmsi_last = time.time()
+        ff = shutil.which("firefox")
+        subprocess.Popen([ff, self.cloud_url()] if ff else ["xdg-open", self.cloud_url()],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        notify("OneDrive sign-in needs a refresh",
+               "Opened the online folder in Firefox — the page visit usually restores the "
+               "session. If sync stays red: sign out and back in with 'Stay signed in' = yes.")
 
     def on_quit(self, _):
         self.stop.set()
@@ -160,7 +188,8 @@ class Tray:
             try:
                 s = obs_sync.run_once(self.cfg, apply=True)
             except Exception as e:
-                s = {"ok": False, "error": f"{type(e).__name__}: {e}"[:140], "actions": []}
+                s = {"ok": False, "error": f"{type(e).__name__}: {e}"[:140], "actions": [],
+                     "kmsi": isinstance(e, obs_client.KmsiRejected)}
             now = dt.datetime.now().strftime("%H:%M:%S")
             for glyph, rel in s.get("actions", []):
                 self.recent.append((now, glyph, rel))
@@ -176,7 +205,10 @@ class Tray:
                     st = f"⚠ deletes held (bulk guard) · {now[:5]}"
             else:
                 st = f"Error · {now[:5]}"; ic = "error"
-                if s.get("error"):
+                if s.get("kmsi"):
+                    st = f"⚠ sign-in not persistent · {now[:5]}"
+                    self.kmsi_reopen()
+                elif s.get("error"):
                     notify(f"{APP_NAME} error", s["error"])
             self.refresh(status=st, icon=ic)
             for _ in range(iv):
