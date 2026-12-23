@@ -17,6 +17,13 @@ Keep browsing OneDrive in Firefox occasionally and the session stays fresh autom
 Microsoft forces a fresh sign-in, sync pauses and the tray shows *"No OneDrive session"* — open
 OneDrive in Firefox once and it resumes.
 
+SharePoint ties a session to the network address it was signed in from. On a dual-stack network
+Firefox usually talks IPv6 while Python may default to IPv4, and the very same cookie is then
+refused (HTTP 401, `X-MSDAVEXT_Error: 917656` — the generic "not signed in" answer). So a refused
+call is retried on the other address family and the working one is remembered. Only if both are
+refused is the browser session itself stale: the tray then quietly opens the online folder in
+Firefox (at most every 15 min, no notification), which normally re-mints it.
+
 ## Sync — the Nextcloud algorithm
 
 The exact approach the open-source Nextcloud desktop client uses. A per-file **journal** records the

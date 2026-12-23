@@ -7,7 +7,9 @@ Only the stdlib. Works against any *.sharepoint.com web the Firefox session can 
 Reads use the FedAuth cookie (GET needs no digest). Writes (upload / create folder) additionally
 need an X-RequestDigest token fetched from _api/contextinfo.
 """
+import http.client
 import json
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -21,9 +23,59 @@ UA = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
 
 class KmsiRejected(RuntimeError):
-    """401 + X-MSDAVEXT_Error 917656: the browser session is not persistent ('Keep me signed
-    in' was not set), so SharePoint refuses cookie auth from outside the browser. Re-visiting
-    the site in the browser usually re-mints a persistent cookie."""
+    """401 + X-MSDAVEXT_Error 917656: SharePoint does not accept the session cookie for this
+    request. It is the generic "not signed in" answer for API calls — an absent or garbage cookie
+    gets exactly the same — so it means either the browser session really is gone / not
+    persistent ('Keep me signed in' not set), or it is valid but tied to another network address
+    (see _FAMILY). Re-visiting the site in the browser re-mints the cookie in the first case."""
+
+
+# Address family the requests go out on: 0 = system default order, else AF_INET6 / AF_INET.
+# SharePoint ties a session to the network address the browser signed in from. On a dual-stack
+# network Firefox usually talks IPv6 while Python's resolver order may put IPv4 first, and the
+# very same cookie is then refused with 917656 — no browser visit can fix that. So SP._req
+# retries a refused request on the other family and remembers the one that worked.
+_FAMILY = 0
+_OPENERS = {}
+
+
+def _opener(family):
+    """A urllib opener whose HTTPS connections use only `family` (0 = the stock opener)."""
+    if family not in _OPENERS:
+        if not family:
+            _OPENERS[family] = urllib.request.build_opener()
+        else:
+            def create_connection(address, timeout=None, source_address=None, **_kw):
+                host, port = address
+                err = None
+                for af, kind, proto, _, sa in socket.getaddrinfo(host, port, family,
+                                                                 socket.SOCK_STREAM):
+                    sock = None
+                    try:
+                        sock = socket.socket(af, kind, proto)
+                        if isinstance(timeout, (int, float)):
+                            sock.settimeout(timeout)
+                        if source_address:
+                            sock.bind(source_address)
+                        sock.connect(sa)
+                        return sock
+                    except OSError as e:
+                        err = e
+                        if sock is not None:
+                            sock.close()
+                raise err or OSError(f"no address of family {family} for {host}")
+
+            class Conn(http.client.HTTPSConnection):
+                def __init__(self, *a, **kw):
+                    super().__init__(*a, **kw)
+                    self._create_connection = create_connection
+
+            class Handler(urllib.request.HTTPSHandler):
+                def https_open(self, req):
+                    return self.do_open(Conn, req, context=self._context)
+
+            _OPENERS[family] = urllib.request.build_opener(Handler())
+    return _OPENERS[family]
 CHUNK = 10 * 1024 * 1024          # 10 MB chunk for large uploads
 SIMPLE_MAX = 10 * 1024 * 1024     # files <= this go in one POST
 
@@ -89,10 +141,42 @@ class SP:
         return h
 
     def _req(self, path, method="GET", data=None, extra=None, raw=False, timeout=60):
+        """One API call on the address family the session is valid on (see _FAMILY).
+
+        A 917656 refusal is retried on the other family before it counts as "not signed in";
+        a refused request was not executed, so repeating it (also a POST) is safe.
+        """
+        global _FAMILY
+        args = (path, method, data, extra, raw, timeout)
+        try:
+            return self._req_once(*args, family=_FAMILY)
+        except KmsiRejected as refused:
+            for fam in (socket.AF_INET6, socket.AF_INET):
+                if fam == _FAMILY:
+                    continue
+                try:
+                    out = self._req_once(*args, family=fam)
+                except KmsiRejected:
+                    continue
+                except urllib.error.URLError:
+                    continue            # that family is not routable on this network
+                except RuntimeError:
+                    _FAMILY = fam       # signed in on this family — this is a real API error
+                    raise
+                _FAMILY = fam
+                return out
+            raise refused
+        except urllib.error.URLError:
+            if not _FAMILY:
+                raise
+            _FAMILY = 0                 # the pinned family is gone (network change): unpin, retry
+            return self._req(*args)
+
+    def _req_once(self, path, method, data, extra, raw, timeout, family):
         url = path if path.startswith("http") else self.base + path
         req = urllib.request.Request(url, data=data, method=method, headers=self._headers(extra))
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with _opener(family).open(req, timeout=timeout) as r:
                 body = r.read()
                 return (r.status, body) if raw else (r.status, json.loads(body) if body else {})
         except urllib.error.HTTPError as e:
@@ -103,10 +187,10 @@ class SP:
                 detail = (detail + "\n" if detail else "") + unquote(dav.replace("+", " "))
             if dav.startswith("917656"):
                 detail += (
-                    f"\n=> The browser session is not persistent ('Keep me signed in' was not set),"
-                    f" so SharePoint rejects cookie auth from outside the browser."
+                    f"\n=> SharePoint did not accept the browser's session cookie (the generic"
+                    f" 'not signed in' answer; IPv4 and IPv6 are both tried before giving up)."
                     f"\n=> Fix: open https://{self.host} in Firefox once (a fresh page load usually"
-                    f" restores the persistent session). If that alone doesn't help: sign out, sign"
+                    f" restores the session). If that alone doesn't help: sign out, sign"
                     f" back in and answer 'Stay signed in?' / 'Angemeldet bleiben?' with YES."
                 )
             cls = KmsiRejected if dav.startswith("917656") else RuntimeError

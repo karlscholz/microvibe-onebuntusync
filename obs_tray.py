@@ -154,10 +154,11 @@ class Tray:
             return url
 
     def kmsi_reopen(self):
-        """SharePoint rejected the cookie as non-persistent (917656): visiting the site in the
-        browser usually re-mints it via SSO, so open the online folder — explicitly in Firefox,
-        whose cookie jar the sync reads (the default browser may be a different one). A running
-        Firefox gets a new tab, otherwise a new session starts. At most once per 15 min.
+        """SharePoint refused the session cookie on IPv4 and IPv6 alike (917656), so the browser
+        session itself is stale: visiting the site usually re-mints it via SSO, so open the
+        online folder — explicitly in Firefox, whose cookie jar the sync reads (the default
+        browser may be a different one). A running Firefox gets a new tab, otherwise a new
+        session starts. At most once per 15 min.
         Silent on purpose — no desktop notification; the tray status line and the journal
         carry the state. If sync stays red: sign out and back in with 'Stay signed in' = yes."""
         if time.time() - self._kmsi_last < 900:
@@ -166,7 +167,7 @@ class Tray:
         ff = shutil.which("firefox")
         subprocess.Popen([ff, self.cloud_url()] if ff else ["xdg-open", self.cloud_url()],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        obs_sync.log("[KMSI] sign-in not persistent (917656) — opened the online folder in "
+        obs_sync.log("[SIGN-IN] session cookie refused (917656) — opened the online folder in "
                      "Firefox to refresh the session")
 
     def on_quit(self, _):
@@ -207,7 +208,7 @@ class Tray:
             else:
                 st = f"Error · {now[:5]}"; ic = "error"
                 if s.get("kmsi"):
-                    st = f"⚠ sign-in not persistent · {now[:5]}"
+                    st = f"⚠ sign-in refused, refreshing in Firefox · {now[:5]}"
                     self.kmsi_reopen()
                 elif s.get("error"):
                     notify(f"{APP_NAME} error", s["error"])
