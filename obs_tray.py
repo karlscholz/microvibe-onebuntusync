@@ -157,16 +157,17 @@ class Tray:
         """SharePoint rejected the cookie as non-persistent (917656): visiting the site in the
         browser usually re-mints it via SSO, so open the online folder — explicitly in Firefox,
         whose cookie jar the sync reads (the default browser may be a different one). A running
-        Firefox gets a new tab, otherwise a new session starts. At most once per 15 min."""
+        Firefox gets a new tab, otherwise a new session starts. At most once per 15 min.
+        Silent on purpose — no desktop notification; the tray status line and the journal
+        carry the state. If sync stays red: sign out and back in with 'Stay signed in' = yes."""
         if time.time() - self._kmsi_last < 900:
             return
         self._kmsi_last = time.time()
         ff = shutil.which("firefox")
         subprocess.Popen([ff, self.cloud_url()] if ff else ["xdg-open", self.cloud_url()],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        notify("OneDrive sign-in needs a refresh",
-               "Opened the online folder in Firefox — the page visit usually restores the "
-               "session. If sync stays red: sign out and back in with 'Stay signed in' = yes.")
+        obs_sync.log("[KMSI] sign-in not persistent (917656) — opened the online folder in "
+                     "Firefox to refresh the session")
 
     def on_quit(self, _):
         self.stop.set()
